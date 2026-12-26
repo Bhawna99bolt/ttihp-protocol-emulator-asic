@@ -10,14 +10,14 @@ module tt_um_protocol_emu (
     input  wire       clk,
     input  wire       rst_n
 );
-    reg [15:0] imem [0:63];
-    reg [5:0]  pc;
-    reg [11:0] delay_cnt;
+    reg [15:0] imem [0:15];
+    reg [3:0]  pc;
+    reg [7:0]  delay_cnt;
     reg [7:0]  out_reg;
     reg [7:0]  dir_reg;
     reg [15:0] shift_reg;
     reg [3:0]  prog_bit;
-    reg [5:0]  prog_addr;
+    reg [3:0]  prog_addr;
     reg        prev_sclk;
 
     assign uo_out  = out_reg;
@@ -31,34 +31,34 @@ module tt_um_protocol_emu (
     integer i;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            pc <= 6'd0; delay_cnt <= 12'd0; out_reg <= 8'd0; dir_reg <= 8'hFF;
-            shift_reg <= 16'd0; prog_addr <= 6'd0; prog_bit <= 4'd0; prev_sclk <= 1'b0;
-            for (i = 0; i < 64; i = i + 1) imem[i] <= 16'h0000;
+            pc <= 4'd0; delay_cnt <= 8'd0; out_reg <= 8'd0; dir_reg <= 8'hFF;
+            shift_reg <= 16'd0; prog_addr <= 4'd0; prog_bit <= 4'd0; prev_sclk <= 1'b0;
+            for (i = 0; i < 16; i = i + 1) imem[i] <= 16'h0000;
         end else if (ena) begin
             prev_sclk <= ui_in[6];
             if (ui_in[7]) begin
-                pc <= 6'd0; delay_cnt <= 12'd0;
+                pc <= 4'd0; delay_cnt <= 8'd0;
                 if (ui_in[6] && !prev_sclk) begin
                     shift_reg <= {shift_reg[14:0], ui_in[5]};
                     if (prog_bit == 4'd15) begin
                         imem[prog_addr] <= {shift_reg[14:0], ui_in[5]};
-                        prog_addr <= prog_addr + 6'd1;
+                        prog_addr <= prog_addr + 4'd1;
                         prog_bit  <= 4'd0;
                     end else prog_bit <= prog_bit + 4'd1;
                 end
             end else begin
-                prog_addr <= 6'd0; prog_bit <= 4'd0;
-                if (delay_cnt != 12'd0) begin
-                    delay_cnt <= delay_cnt - 12'd1;
+                prog_addr <= 4'd0; prog_bit <= 4'd0;
+                if (delay_cnt != 8'd0) begin
+                    delay_cnt <= delay_cnt - 8'd1;
                 end else begin
                     case (op)
-                        4'h0: pc <= pc + 6'd1;
-                        4'h1: begin out_reg <= imm[7:0]; pc <= pc + 6'd1; end
-                        4'h2: begin dir_reg <= imm[7:0]; pc <= pc + 6'd1; end
-                        4'h3: begin delay_cnt <= imm; pc <= pc + 6'd1; end
-                        4'h4: if (ui_in[imm[2:0]] == imm[3]) pc <= pc + 6'd1;
-                        4'h5: pc <= imm[5:0];
-                        default: pc <= 6'd0;
+                        4'h0: pc <= pc + 4'd1;
+                        4'h1: begin out_reg <= imm[7:0]; pc <= pc + 4'd1; end
+                        4'h2: begin dir_reg <= imm[7:0]; pc <= pc + 4'd1; end
+                        4'h3: begin delay_cnt <= imm[7:0]; pc <= pc + 4'd1; end
+                        4'h4: if (ui_in[imm[2:0]] == imm[3]) pc <= pc + 4'd1;
+                        4'h5: pc <= imm[3:0];
+                        default: pc <= 4'd0;
                     endcase
                 end
             end
