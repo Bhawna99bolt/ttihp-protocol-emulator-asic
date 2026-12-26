@@ -1,42 +1,23 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+# Programmable Protocol Emulator ASIC & Compiler Toolchain (IHP 130nm CMOS5L)
 
-# Tiny Tapeout Verilog Project Template
+## 1. Architecture Overview
+Designed for the **Jane Street x Tiny Tapeout Protocol Emulator ASIC Competition**, this project implements a deterministic, 16-bit programmable pin-banging processor (`tt_um_protocol_emu`) within an 8x4 tile budget (~1.0 mm²).
 
-- [Read the documentation for project](docs/info.md)
+- **Post-Fabrication Reprogrammability:** Features a built-in SPI slave program loader (`ui_in[7:5]`) writing into a 64x16-bit instruction memory (`imem`), enabling completely new communication protocols to be loaded after silicon fabrication.
+- **Cycle-Accurate Execution:** Includes a 12-bit hardware delay counter (`WAIT_CYC`), conditional pin polling (`WAIT_PIN`), and cycle-accurate tri-state bidirectional control (`uio_oe`) essential for open-drain protocols like I2C.
+- **ASIC-Safe Reset:** All state registers and instruction memory deterministically reset to `0` on active-low `rst_n`.
 
-## What is Tiny Tapeout?
+## 2. Custom 16-Bit Instruction Set (ISA)
+| Opcode | Mnemonic | Description |
+| :--- | :--- | :--- |
+| `0x0` | `NOP` | No operation (1 clock cycle) |
+| `0x1` | `SET_OUT val` | Drive 8-bit output pins (`uo_out` / `uio_out`) |
+| `0x2` | `SET_DIR mask` | Configure bidirectional pin directions (`uio_oe`: 1=Out, 0=In) |
+| `0x3` | `WAIT_CYC n` | Hardware-accurate stall for `n` clock cycles |
+| `0x4` | `WAIT_PIN cond` | Conditional stall until target input pin matches state |
+| `0x5` | `JMP addr` | Zero-overhead jump to instruction address |
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
-
-To learn more and get started, visit https://tinytapeout.com.
-
-## Set up your Verilog project
-
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
-
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
-
-## Enable GitHub actions to build the results page
-
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
-
-## Resources
-
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
-
-## What next?
-
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+## 3. Python Compiler Toolchain (`emu_asm.py`) & Verification
+The included Python assembler compiles human-readable protocol scripts into 16-bit machine code bitstreams (`.hex`).
+- **Verified Protocols:** Includes pre-compiled bitstreams for **UART (8N1)** (`uart_8n1_program.hex`), **SPI Mode 0** (`spi_mode0_program.hex`), and **I2C Master** (`i2c_master_program.hex`).
+- **AI-Assisted Design Note:** AI tools were utilized to accelerate ISA verification, boundary-case analysis for tri-state bus contention, and automated test vector generation.
