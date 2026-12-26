@@ -1,27 +1,69 @@
-/*
- * Copyright (c) 2024 Your Name
- * SPDX-License-Identifier: Apache-2.0
- */
-
 `default_nettype none
 
-module tt_um_example (
-    input  wire [7:0] ui_in,    // Dedicated inputs
-    output wire [7:0] uo_out,   // Dedicated outputs
-    input  wire [7:0] uio_in,   // IOs: Input path
-    output wire [7:0] uio_out,  // IOs: Output path
-    output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
-    input  wire       ena,      // always 1 when the design is powered, so you can ignore it
-    input  wire       clk,      // clock
-    input  wire       rst_n     // reset_n - low to reset
+module tt_um_protocol_emu (
+    input  wire [7:0] ui_in,    // [7]=prog_en, [6]=prog_sclk, [5]=prog_mosi, [4:0]=proto_in
+    output wire [7:0] uo_out,   // Dedicated protocol outputs
+    input  wire [7:0] uio_in,   // Bidirectional inputs
+    output wire [7:0] uio_out,  // Bidirectional outputs
+    output wire [7:0] uio_oe,   // Bidirectional direction (1=Output, 0=Input)
+    input  wire       ena,
+    input  wire       clk,
+    input  wire       rst_n
 );
+    reg [15:0] imem [0:63];
+    reg [5:0]  pc;
+    reg [11:0] delay_cnt;
+    reg [7:0]  out_reg;
+    reg [7:0]  dir_reg;
+    reg [15:0] shift_reg;
+    reg [3:0]  prog_bit;
+    reg [5:0]  prog_addr;
+    reg        prev_sclk;
 
-  // All output pins must be assigned. If not used, assign to 0.
-  assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
-  assign uio_out = 0;
-  assign uio_oe  = 0;
+    assign uo_out  = out_reg;
+    assign uio_out = out_reg;
+    assign uio_oe  = dir_reg;
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, clk, rst_n, 1'b0};
+    wire [15:0] instr = imem[pc];
+    wire [3:0]  op    = instr[15:12];
+    wire [11:0] imm   = instr[11:0];
 
+    integer i;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            pc <= 6'd0; delay_cnt <= 12'd0; out_reg <= 8'd0; dir_reg <= 8'hFF;
+            shift_reg <= 16'd0; prog_addr <= 6'd0; prog_bit <= 4'd0; prev_sclk <= 1'b0;
+            for (i = 0; i < 64; i = i + 1) imem[i] <= 16'h0000;
+        end else if (ena) begin
+            prev_sclk <= ui_in[6];
+            if (ui_in[7]) begin
+                pc <= 6'd0; delay_cnt <= 12'd0;
+                if (ui_in[6] && !prev_sclk) begin
+                    shift_reg <= {shift_reg[14:0], ui_in[5]};
+                    if (prog_bit == 4'd15) begin
+                        imem[prog_addr] <= {shift_reg[14:0], ui_in[5]};
+                        prog_addr <= prog_addr + 6'd1;
+                        prog_bit  <= 4'd0;
+                    end else prog_bit <= prog_bit + 4'd1;
+                end
+            end else begin
+                prog_addr <= 6'd0; prog_bit <= 4'd0;
+                if (delay_cnt != 12'd0) begin
+                    delay_cnt <= delay_cnt - 12'd1;
+                end else begin
+                    case (op)
+                        4'h0: pc <= pc + 6'd1;
+                        4'h1: begin out_reg <= imm[7:0]; pc <= pc + 6'd1; end
+                        4'h2: begin dir_reg <= imm[7:0]; pc <= pc + 6'd1; end
+                        4'h3: begin delay_cnt <= imm; pc <= pc + 6'd1; end
+                        4'h4: if (ui_in[imm[2:0]] == imm[3]) pc <= pc + 6'd1;
+                        4'h5: pc <= imm[5:0];
+                        default: pc <= 6'd0;
+                    endcase
+                end
+            end
+        end
+    end
+
+    wire _unused = &{uio_in, 1'b0};
 endmodule
